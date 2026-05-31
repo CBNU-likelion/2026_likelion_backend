@@ -1,13 +1,24 @@
-# 빌드 단계
-FROM eclipse-temurin:21-jdk AS builder
-WORKDIR /app
-COPY . .
-RUN ./gradlew build -x test
+FROM eclipse-temurin:21-jdk AS build
 
-# 런타임 단계
-FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
-COPY --from=builder /app/build/libs/*.jar app.jar
+
+COPY gradlew gradlew
+COPY gradle gradle
+COPY build.gradle settings.gradle ./
+
+RUN chmod +x ./gradlew
+RUN ./gradlew dependencies --no-daemon
+
+COPY src src
+
+RUN ./gradlew clean bootJar -x test --no-daemon
+
+FROM eclipse-temurin:21-jre
+
+WORKDIR /app
+
+COPY --from=build /app/build/libs/*.jar app.jar
+
 EXPOSE 8080
-ENV TZ=Asia/Seoul
-ENTRYPOINT [ "java", "-jar", "-Duser.timezone=${TZ}", "app.jar" ]
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
